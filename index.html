@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Si Temu — Prototype (Firebase)</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Firebase (compat for simpler usage in single file) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
+
+  <style>
+    :root{
+      --bg:#eaf6ff; --primary:#2f7bff; --accent:#ffc400; --muted:#93a0b4; --card:#fff;
+      --shadow: 0 18px 30px rgba(47,123,255,0.15); --soft-shadow: 0 8px 20px rgba(2,6,23,0.06);
+      font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:var(--bg);color:#0b1220}
+    .app{min-height:100vh;display:flex;flex-direction:column;align-items:stretch;max-width:420px;margin:0 auto;background:linear-gradient(180deg,var(--bg),#e9f5ff 60%)}
+    .topbar{height:62px;display:flex;align-items:center;padding:12px 16px;gap:10px}
+    .back{font-size:22px;color:#0b1220;cursor:pointer}
+    .title{flex:1;font-weight:700;text-align:center;font-size:18px}
+    .hero{padding:28px 22px 60px;text-align:center}
+    .brand-title{font-size:42px;font-weight:800;color: #f2b01a;margin:6px 0}
+    .brand-sub{color:#2f7bff;margin-bottom:18px}
+    .input{background:#fff;border-radius:14px;padding:14px 14px;display:flex;align-items:center;gap:12px;box-shadow:var(--soft-shadow);border:1px solid rgba(15,23,42,0.03)}
+    .input input{border:0;outline:none;font-size:15px;flex:1}
+    .inputs{display:flex;flex-direction:column;gap:14px;margin:18px 0}
+    .link-right{color:#2f7bff;text-align:right;font-size:14px}
+    .btn{display:block;margin:18px auto 0;background:linear-gradient(90deg,var(--primary),#2b6ef9);color:#fff;padding:14px 20px;border-radius:14px;width:88%;font-weight:700;border:0;box-shadow:var(--shadow);font-size:16px;cursor:pointer}
+    .small-muted{color:var(--muted);font-size:14px;margin-top:26px}
+    main{flex:1;overflow:auto;padding-bottom:92px}
+    .page{display:none;padding:18px}
+    .page.active{display:block}
+    .search{background:#fff;padding:14px;border-radius:14px;display:flex;align-items:center;gap:12px;box-shadow:var(--soft-shadow);border:1px solid rgba(15,23,42,0.03)}
+    .search input{border:0;outline:none;font-size:15px}
+    .big-cta{margin:28px 0;display:flex;flex-direction:column;gap:16px}
+    .cta{background:var(--primary);color:#fff;padding:18px;border-radius:14px;font-weight:800;text-align:center;box-shadow:var(--shadow);cursor:pointer}
+    .cta.outline{background:transparent;border:3px solid #ffd56a;border-radius:14px;color:#06111a;font-weight:800;box-shadow: 0 12px 24px rgba(255,196,0,0.12);}
+    label{display:block;margin:12px 0 8px;color:#0b1220;font-weight:600}
+    input.form, textarea.form{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(47,123,255,0.12);background:#fff;outline:none;box-shadow:var(--soft-shadow);font-size:14px}
+    textarea.form{min-height:110px;resize:vertical}
+    .upload-box{border:2px dashed rgba(15,23,42,0.08);border-radius:12px;padding:18px;text-align:center;background:#fff;box-shadow:var(--soft-shadow)}
+    .upload-btn{background:var(--accent);color:#04111a;padding:10px 16px;border-radius:12px;border:0;margin-top:10px;cursor:pointer;font-weight:700;box-shadow: 0 8px 18px rgba(255,196,0,0.18)}
+    .submit-bottom{position:sticky;bottom:20px;padding:0 18px}
+    .map{height:140px;background:linear-gradient(180deg,#e6f0ff,#f7fbff);border-radius:12px;border:3px solid #ffdb6a;padding:8px;box-shadow:var(--soft-shadow);overflow:hidden}
+    .map .placeholder{height:100%;border-radius:8px;background:linear-gradient(135deg,#d7eefe,#eaf8ff);display:flex;align-items:center;justify-content:center;color:#6d7b8c;font-weight:600}
+    .item-hero{height:200px;background:#fff;border-radius:18px 18px 0 0;overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .item-card{background:#fff;border-radius:14px;padding:18px;margin-top:12px;box-shadow:var(--soft-shadow)}
+    .notice{background:#fff6d8;border-radius:12px;padding:14px;color:#16345a;font-weight:700}
+    .avatar{width:110px;height:110px;border-radius:999px;background:linear-gradient(180deg,#ffdca8,#fff1d6);display:flex;align-items:center;justify-content:center;margin:10px auto;font-weight:700;color:#2b2b2b}
+    .profile-name{font-size:20px;font-weight:800;text-align:center;margin-top:8px}
+    .profile-sub{color:var(--muted);text-align:center;margin-top:6px}
+    .points{background:var(--accent);color:#04111a;padding:18px;border-radius:12px;margin:18px 12px;box-shadow: 0 10px 24px rgba(255,196,0,0.18);font-weight:800;text-align:center}
+    .bottom-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;background:#fff;border-radius:18px;padding:8px 12px;display:flex;gap:26px;align-items:center;justify-content:center;width:94%;max-width:420px;box-shadow:0 10px 30px rgba(2,6,23,0.08)}
+    .nav-item{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--muted);cursor:pointer;padding:6px 8px}
+    .nav-item.active{color:var(--primary);font-weight:700}
+    .row{display:flex;gap:12px;align-items:center}
+    .center{text-align:center}
+    .hidden{display:none}
+    .item-list {margin-top:24px;display:flex;flex-direction:column;gap:16px;}
+    .item-card-list {background:#fff;padding:14px;border-radius:14px;display:flex;gap:12px;align-items:center;box-shadow:var(--soft-shadow);}
+    .item-card-list img {width:78px;height:78px;border-radius:12px;object-fit:cover;}
+    .item-info {flex:1}
+    .badge{display:inline-block;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;}
+    .badge.lost{background:#ffd6d6;color:#8a1f1f;}
+    .badge.found{background:#d6ffd9;color:#156825;}
+    .view-btn{font-size:13px;font-weight:700;color:var(--primary);cursor:pointer;margin-top:4px;display:inline-block;}
+    @media (min-width:720px){ .app{margin-top:24px;border-radius:12px;margin-left:auto;margin-right:auto;box-shadow: 0 30px 100px rgba(8,20,60,0.08)}}
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="topbar">
+      <div id="backBtn" class="back hidden">&larr;</div>
+      <div class="title" id="pageTitle">Si Temu</div>
+      <div style="width:26px"></div>
+    </div>
+
+    <main>
+      <!-- LOGIN PAGE -->
+      <section id="page-login" class="page active">
+        <div class="hero">
+          <div class="brand-title">Si Temu</div>
+          <div class="brand-sub">Sistem Temu Kembali</div>
+
+          <div class="inputs" style="margin-top:18px">
+            <div class="input"><svg width="18" height="18" viewBox="0 0 24 24" fill="#2f7bff"><path d="M12 12c2.21 0 4-1.79 4-4S14.21 4 12 4 8 5.79 8 8s1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg><input id="email" placeholder="Email"></div>
+            <div class="input"><svg width="18" height="18" viewBox="0 0 24 24" fill="#2f7bff"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-6h-1V9a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2z"/></svg><input id="pwd" placeholder="Password" type="password"></div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 4%;">
+            <div class="link-right" style="text-align:left;cursor:pointer" id="toggleMode">Don't have an account? Sign Up</div>
+            <div class="link-right" style="text-align:right;cursor:pointer;color:#2f7bff" id="forgot">Forgot</div>
+          </div>
+
+          <button class="btn" id="authBtn">Login</button>
+          <div class="small-muted" id="authHelp" style="display:none"></div>
+        </div>
+      </section>
+
+      <!-- HOME -->
+      <section id="page-home" class="page">
+        <div style="padding:6px 0 18px">
+          <div style="text-align:center;font-weight:800;font-size:20px;margin-bottom:8px">Si Temu</div>
+          <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="#93a0b4"><path d="M21 21l-6-6"/><circle cx="11" cy="11" r="6" stroke="#93a0b4" stroke-width="1.4" fill="none"/></svg><input id="searchInput" placeholder="Search for items..." oninput="filterFeed()"></div>
+        </div>
+
+        <div class="big-cta">
+          <div class="cta" onclick="navigateTo('reportFound')">I Found It</div>
+          <div class="cta outline" onclick="navigateTo('reportLost')">I Lost It</div>
+        </div>
+
+        <h3 style="margin-top:28px;font-weight:700;color:#213d84">Recent Reports</h3>
+        <div id="feedList" class="item-list"></div>
+      </section>
+
+      <!-- REPORT FOUND -->
+      <section id="page-reportFound" class="page">
+        <div style="padding:0 6px">
+          <label>Item Name</label>
+          <input class="form" id="found-name" placeholder="e.g., Black leather wallet">
+          <label>Description</label>
+          <textarea class="form" id="found-desc" placeholder="e.g., A few scratches on the front, contains a student ID."></textarea>
+
+          <label>Mark Location on Map</label>
+          <div id="foundMap" class="map" style="height:200px;border-radius:14px;"></div>
+          <input type="text" id="found-coords" class="form" readonly placeholder="Coordinates" style="margin-top:6px">
+
+          <label style="margin-top:12px">Add Photos</label>
+          <div class="upload-box" id="found-upload-box">
+            <div style="font-size:22px;color:#f2b01a">📷</div>
+            <div style="color:var(--muted);margin-top:8px">Help others identify the item.</div>
+            <input id="found-files" type="file" accept="image/*" multiple class="hidden" onchange="previewFiles('found-files','found-previews')">
+            <button class="upload-btn" onclick="document.getElementById('found-files').click()">Upload Photos</button>
+            <div id="found-previews" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"></div>
+          </div>
+
+          <div style="height:18px"></div>
+          <div class="submit-bottom center">
+            <button class="btn" style="width:90%" id="submitFound">Submit Report</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- REPORT LOST -->
+      <section id="page-reportLost" class="page">
+        <div style="padding:0 6px">
+          <label>What did you lose?</label>
+          <input class="form" id="lost-name" placeholder="e.g., Yellow Hydro Flask">
+          <label>Can you describe it?</label>
+          <textarea class="form" id="lost-desc" placeholder="e.g., It has a dent on the side and a 'Save the Bees' sticker."></textarea>
+
+          <label>Where did you last see it?</label>
+          <div class="row" style="gap:8px">
+            <input class="form" id="lost-loc" placeholder="e.g., Student Union, 1st Floor Cafe">
+            <button class="form" style="width:44px;border-radius:10px;background:#fff;border:1px solid rgba(47,123,255,0.08);display:flex;align-items:center;justify-content:center">📍</button>
+          </div>
+
+          <label style="margin-top:12px">Mark Location on Map</label>
+          <div id="lostMap" class="map" style="height:200px;border-radius:14px;"></div>
+          <input type="text" id="lost-coords" class="form" readonly placeholder="Coordinates" style="margin-top:6px">
+
+          <label style="margin-top:12px">Add Photos</label>
+          <div class="upload-box">
+            <div style="font-size:22px;color:#f2b01a">📷</div>
+            <div style="color:var(--muted);margin-top:8px">Help others identify the item.</div>
+            <input id="lost-files" type="file" accept="image/*" multiple class="hidden" onchange="previewFiles('lost-files','lost-previews')">
+            <button class="upload-btn" onclick="document.getElementById('lost-files').click()">Add Photos</button>
+            <div id="lost-previews" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"></div>
+          </div>
+
+          <div style="height:18px"></div>
+          <div class="submit-bottom center">
+            <button class="btn" style="width:90%" id="submitLost">Submit Report</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ITEM DETAIL -->
+      <section id="page-itemDetail" class="page">
+        <div class="item-hero" id="itemHero"></div>
+        <div class="item-card">
+          <div class="notice" id="itemTitle">Lost Backpack</div>
+          <div style="margin-top:12px;color:#2b3b59" id="itemDesc">Found a black backpack near the library. Please contact me if it's yours.</div>
+
+          <div style="margin-top:14px;font-weight:700;color:#213d84">Location</div>
+          <div style="height:12px"></div>
+          <div id="detailMap" class="map" style="height:200px;border-radius:14px;"></div>
+
+          <div style="margin-top:16px;font-weight:700;color:#213d84">Reporter</div>
+          <div style="height:8px"></div>
+          <div class="row" style="align-items:center">
+            <div class="avatar" style="width:56px;height:56px;font-size:20px" id="reporterAvatar">RP</div>
+            <div>
+              <div style="font-weight:700" id="reporterName">Rizky Pratama</div>
+              <div style="color:var(--muted);font-size:13px" id="reporterFaculty">Faculty of Engineering</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROFILE -->
+      <section id="page-profile" class="page">
+        <div style="padding:8px 12px">
+          <div class="center"><div class="avatar" id="meAvatar">ME</div></div>
+          <div class="profile-name" id="meName">Guest</div>
+          <div class="profile-sub" id="meSub">Not signed in</div>
+
+          <div class="points" id="mePoints">POIN SOBATEMU<br><span style="font-size:28px">0 points</span></div>
+
+          <div style="text-align:center;margin-top:8px">
+            <button class="upload-btn" id="signOutBtn" style="background:#fff;color:var(--primary)">Sign Out</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="bottom-nav" role="navigation" aria-label="Bottom Navigation">
+      <div class="nav-item active" data-page="home" onclick="navigateTo('home')">
+        <div>🏠</div><div style="font-size:12px;margin-top:4px">Home</div>
+      </div>
+      <div class="nav-item" data-page="alerts" onclick="navigateTo('alerts')">
+        <div>🔔</div><div style="font-size:12px;margin-top:4px">Notifications</div>
+      </div>
+      <div class="nav-item" data-page="profile" onclick="navigateTo('profile')">
+        <div>👤</div><div style="font-size:12px;margin-top:4px">Profile</div>
+      </div>
+    </div>
+
+    <div id="toast" style="position:fixed;left:50%;transform:translateX(-50%);bottom:120px;background:#06111a;color:#fff;padding:10px 14px;border-radius:10px;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.2)"></div>
+  </div>
+
+  <script>
+    // ---------- SPA basics ----------
+    const pages = {
+      login: document.getElementById('page-login'),
+      home: document.getElementById('page-home'),
+      reportFound: document.getElementById('page-reportFound'),
+      reportLost: document.getElementById('page-reportLost'),
+      itemDetail: document.getElementById('page-itemDetail'),
+      profile: document.getElementById('page-profile'),
+      alerts: null
+    };
+    const pageTitle = document.getElementById('pageTitle');
+    const backBtn = document.getElementById('backBtn');
+    const navItems = document.querySelectorAll('.nav-item');
+    let historyStack = [];
+
+    function setActiveNav(pageKey){
+      navItems.forEach(n=>{
+        if(n.dataset.page === pageKey) n.classList.add('active'); else n.classList.remove('active');
+      });
+    }
+
+    function navigateTo(pageKey){
+      const current = document.querySelector('.page.active');
+      if(current) {
+        const curId = current.id.replace('page-','');
+        if(curId !== pageKey) historyStack.push(curId);
+      }
+
+      Object.values(pages).forEach(p=>{ if(p) p.classList.remove('active') });
+      const target = pages[pageKey];
+      if(target) target.classList.add('active');
+
+      pageTitle.textContent = {
+        login: 'Si Temu',
+        home: 'Si Temu',
+        reportFound: 'Report Found Item',
+        reportLost: 'Report a Lost Item',
+        itemDetail: 'Lost Item Details',
+        profile: 'Profile',
+        alerts: 'Notifications'
+      }[pageKey] || 'Si Temu';
+
+      backBtn.classList.toggle('hidden', pageKey==='home' || pageKey==='login');
+      setActiveNav(pageKey==='home'?'home':pageKey==='profile'?'profile':pageKey==='alerts'?'alerts':'');
+
+      if(pageKey==='itemDetail'){
+        setTimeout(()=>{ if(window.detailLatLng) loadDetailMap(window.detailLatLng.lat, window.detailLatLng.lng); }, 200);
+      }
+      if(pageKey==='reportLost'){
+        setTimeout(()=>{ if(!window.lostMap) initLostMap(); window.lostMap.invalidateSize(); }, 300);
+      }
+      if(pageKey==='reportFound'){
+        setTimeout(()=>{ if(!window.foundMap) initFoundMap(); window.foundMap.invalidateSize(); }, 300);
+      }
+      if(pageKey==='home'){
+        renderFeed(); // refresh feed
+      }
+    }
+
+    backBtn.addEventListener('click', ()=>{
+      const prev = historyStack.pop() || 'home';
+      navigateTo(prev);
+    });
+
+    document.addEventListener('keydown', (e)=> {
+      if(e.key==='Escape') backBtn.click();
+    });
+
+    // ---------- File preview ----------
+    function previewFiles(inputId, containerId){
+      const input = document.getElementById(inputId);
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      if(!input.files) return;
+      Array.from(input.files).slice(0,6).forEach(file=>{
+        const reader = new FileReader();
+        const wrap = document.createElement('div');
+        wrap.style.width='86px'; wrap.style.height='86px'; wrap.style.borderRadius='10px'; wrap.style.overflow='hidden'; wrap.style.boxShadow='0 6px 16px rgba(2,6,23,0.08)';
+        reader.onload = e=>{
+          const img = document.createElement('img');
+          img.src = e.target.result;
+          img.style.width='100%'; img.style.height='100%'; img.style.objectFit='cover';
+          wrap.appendChild(img);
+        };
+        reader.readAsDataURL(file);
+        container.appendChild(wrap);
+      });
+    }
+
+    function showToast(txt, duration=1800){
+      const t = document.getElementById('toast');
+      t.textContent = txt; t.style.display='block';
+      setTimeout(()=> t.style.display='none', duration);
+    }
+
+    // ---------- Leaflet maps ----------
+    let lostMap, lostMarker, foundMap, foundMarker;
+    function initLostMap(){
+      lostMap = L.map('lostMap').setView([-6.200000, 106.816666], 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ attribution: '&copy; OpenStreetMap contributors' }).addTo(lostMap);
+      lostMap.on('click', function(e){
+        const {lat, lng} = e.latlng;
+        if(lostMarker) lostMap.removeLayer(lostMarker);
+        lostMarker = L.marker([lat,lng]).addTo(lostMap);
+        document.getElementById('lost-coords').value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      });
+    }
+    function initFoundMap(){
+      foundMap = L.map('foundMap').setView([-6.200000, 106.816666], 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ attribution: '&copy; OpenStreetMap contributors' }).addTo(foundMap);
+      foundMap.on('click', function(e){
+        const {lat, lng} = e.latlng;
+        if(foundMarker) foundMap.removeLayer(foundMarker);
+        foundMarker = L.marker([lat,lng]).addTo(foundMap);
+        document.getElementById('found-coords').value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      });
+    }
+    let detailMap, detailMarker;
+    function loadDetailMap(lat=-6.2, lng=106.82){
+      // clear previous if exists
+      if(detailMap) { detailMap.remove(); detailMap = null; }
+      detailMap = L.map('detailMap').setView([lat, lng], 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ attribution: '&copy; OpenStreetMap contributors' }).addTo(detailMap);
+      if(detailMarker) detailMap.removeLayer(detailMarker);
+      detailMarker = L.marker([lat,lng]).addTo(detailMap);
+      // store for reloading if needed
+      window.detailLatLng = {lat, lng};
+    }
+
+    // ---------- Firebase setup ----------
+    // 1) Buat project firebase sendiri
+    // 2) Aktifkan Authentication (Email/Password), Firestore, Storage
+    // 3) Paste config di bawah ini:
+    const firebaseConfig = {
+      /* FIREBASE CONFIG HERE
+        Example:
+        apiKey: "AIza....",
+        authDomain: "project-id.firebaseapp.com",
+        projectId: "project-id",
+        storageBucket: "project-id.appspot.com",
+        messagingSenderId: "1234567890",
+        appId: "1:123:web:abc"
+      */
+    };
+
+    // initialize
+    if(!firebaseConfig.apiKey){
+      console.warn('Firebase config belum diisi. Lihat petunjuk di file index.html.');
+    } else {
+      firebase.initializeApp(firebaseConfig);
+    }
+
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    // ---------- Auth UI wiring ----------
+    const toggleMode = document.getElementById('toggleMode');
+    const authBtn = document.getElementById('authBtn');
+    const authHelp = document.getElementById('authHelp');
+    let isSignup = false;
+
+    toggleMode.addEventListener('click', ()=>{
+      isSignup = !isSignup;
+      toggleMode.textContent = isSignup ? 'Already have an account? Login' : "Don't have an account? Sign Up";
+      authBtn.textContent = isSignup ? 'Create account' : 'Login';
+    });
+
+    authBtn.addEventListener('click', async ()=>{
+      const email = document.getElementById('email').value.trim();
+      const pwd = document.getElementById('pwd').value.trim();
+      if(!email || !pwd){ showToast('Please enter email and password'); return; }
+      if(!firebaseConfig.apiKey){ showToast('Firebase config is empty — paste config to enable backend'); return; }
+
+      try{
+        if(isSignup){
+          await auth.createUserWithEmailAndPassword(email, pwd);
+          showToast('Account created and signed in');
+        } else {
+          await auth.signInWithEmailAndPassword(email, pwd);
+          showToast('Signed in');
+        }
+      } catch(err){
+        showToast(err.message, 3000);
+      }
+    });
+
+    // Sign out
+    document.getElementById('signOutBtn').addEventListener('click', ()=>{
+      if(auth.currentUser) auth.signOut();
+    });
+
+    // Observe auth state
+    auth.onAuthStateChanged(user=>{
+      if(user){
+        // load profile info
+        document.getElementById('meName').textContent = user.displayName || (user.email || 'User').split('@')[0];
+        document.getElementById('meSub').innerHTML = user.email || '';
+        document.getElementById('meAvatar').textContent = (user.displayName || user.email || 'U').slice(0,2).toUpperCase();
+        // go to home after sign-in
+        navigateTo('home');
+      } else {
+        document.getElementById('meName').textContent = 'Guest';
+        document.getElementById('meSub').textContent = 'Not signed in';
+        document.getElementById('meAvatar').textContent = 'ME';
+        navigateTo('login');
+      }
+    });
+
+    // ---------- Firestore feed realtime ----------
+    let unsubscribeFeed = null;
+    function startFeedListener(){
+      if(!firebaseConfig.apiKey) { renderFeedLocal(); return; } // fallback local
+      if(unsubscribeFeed) unsubscribeFeed();
+
+      unsubscribeFeed = db.collection('reports').orderBy('createdAt','desc').onSnapshot(snap=>{
+        const arr = [];
+        snap.forEach(doc=>{
+          arr.push({ id: doc.id, ...doc.data() });
+        });
+        renderFeedFromArray(arr);
+      }, err=>{
+        console.error('feed error', err);
+        showToast('Error loading feed');
+      });
+    }
+
+    // If no Firebase, fallback to local dummy data
+    let localItems = [
+      { id: 1, type: "lost", name: "Black Backpack", desc: "Found near the library entrance.", img: "https://i.ibb.co/4p7vFqB/backpack.jpg", location: "Library - Lobby", coords: [-6.201, 106.816] },
+      { id: 2, type: "found", name: "Student ID Card", desc: "Blue lanyard.", img: "https://i.ibb.co/5W0m9LM/idcard.jpg", location: "Cafeteria Table", coords: [-6.199, 106.818] }
+    ];
+
+    function renderFeedFromArray(arr){
+      // arr expected sorted newest-first
+      const feed = document.getElementById('feedList');
+      feed.innerHTML = '';
+      arr.forEach(item=>{
+        const card = document.createElement('div');
+        card.className = 'item-card-list';
+        card.innerHTML = `<img src="${item.img || 'https://via.placeholder.com/200x200?text=No+Image'}">
+          <div class="item-info">
+            <div style="font-weight:700">${escapeHtml(item.name || 'No name')}</div>
+            <span class="badge ${item.type==='lost'?'lost':'found'}">${(item.type||'').toUpperCase()}</span>
+            <div style="color:var(--muted);font-size:13px;margin-top:6px">${escapeHtml(item.location || '')}</div>
+            <div class="view-btn" onclick="openDetailFromData(${item.id?`'${item.id}'`:`'${(item.id||Math.random()).toString()}'`})">View Details →</div>
+          </div>`;
+        feed.appendChild(card);
+      });
+    }
+
+    function renderFeedLocal(){
+      renderFeedFromArray(localItems);
+    }
+
+    function renderFeed(){ // hard entrypoint called by navigateTo('home')
+      if(firebaseConfig.apiKey) startFeedListener(); else renderFeedLocal();
+    }
+
+    // filter by search input (client-side)
+    function filterFeed(){
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      if(!q){ renderFeed(); return; }
+      if(firebaseConfig.apiKey){
+        // simple client-side filter on last fetched local snapshot not implemented — just fetch all and filter
+        db.collection('reports').orderBy('createdAt','desc').get().then(snap=>{
+          const arr = [];
+          snap.forEach(doc => arr.push({ id: doc.id, ...doc.data() }));
+          const filtered = arr.filter(i=> (i.name||'').toLowerCase().includes(q) || (i.desc||'').toLowerCase().includes(q) || (i.location||'').toLowerCase().includes(q));
+          renderFeedFromArray(filtered);
+        });
+      } else {
+        const filtered = localItems.filter(i=> (i.name||'').toLowerCase().includes(q) || (i.desc||'').toLowerCase().includes(q));
+        renderFeedFromArray(filtered);
+      }
+    }
+
+    // ---------- Open detail ----------
+    async function openDetailFromData(docId){
+      if(firebaseConfig.apiKey){
+        try{
+          const doc = await db.collection('reports').doc(docId).get();
+          if(!doc.exists){ showToast('Item not found'); return; }
+          const item = { id: doc.id, ...doc.data() };
+          await populateDetail(item);
+          navigateTo('itemDetail');
+        } catch(err){ console.error(err); showToast('Failed to open detail'); }
+      } else {
+        const item = localItems.find(i=>i.id==docId);
+        if(!item) return showToast('Not found');
+        await populateDetail(item);
+        navigateTo('itemDetail');
+      }
+    }
+
+    async function populateDetail(item){
+      document.getElementById('itemTitle').textContent = item.name || '';
+      document.getElementById('itemDesc').textContent = item.desc || '';
+      // hero image
+      const hero = document.getElementById('itemHero');
+      hero.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = item.img || 'https://via.placeholder.com/700x400?text=No+Image';
+      img.style.width='100%'; img.style.height='100%'; img.style.objectFit='cover';
+      hero.appendChild(img);
+
+      // reporter info (if available)
+      document.getElementById('reporterName').textContent = item.reporterName || (item.userEmail || 'Reporter');
+      document.getElementById('reporterFaculty').textContent = item.reporterFaculty || '';
+      document.getElementById('reporterAvatar').textContent = (item.reporterName || item.userEmail || 'U').slice(0,2).toUpperCase();
+
+      // detail map
+      const coords = item.coords && item.coords.length ? item.coords : (item.lat && item.lng ? [item.lat, item.lng] : [-6.2,106.82]);
+      window.detailLatLng = { lat: coords[0], lng: coords[1] };
+      setTimeout(()=> loadDetailMap(coords[0], coords[1]), 150);
+    }
+
+    // ---------- Submit reports (upload images -> storage -> firestore) ----------
+    async function uploadFilesAndGetURLs(fileInput){
+      if(!fileInput.files || fileInput.files.length===0) return [];
+      const urls = [];
+      for(let i=0;i<Math.min(6,fileInput.files.length);i++){
+        const file = fileInput.files[i];
+        const refPath = `reports/${Date.now()}_${Math.random().toString(36).slice(2,9)}_${file.name}`;
+        if(firebaseConfig.apiKey){
+          const ref = storage.ref().child(refPath);
+          await ref.put(file);
+          const url = await ref.getDownloadURL();
+          urls.push(url);
+        } else {
+          // fallback: local blob URL
+          urls.push(URL.createObjectURL(file));
+        }
+      }
+      return urls;
+    }
+
+    async function submitReportToFirestore(data){
+      if(!firebaseConfig.apiKey) {
+        // local fallback add to localItems
+        data.id = (localItems.length?localItems[localItems.length-1].id+1:10);
+        localItems.unshift(data);
+        showToast('Saved locally (no Firebase).');
+        renderFeedLocal();
+        return;
+      }
+      const payload = {
+        ...data,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      const docRef = await db.collection('reports').add(payload);
+      return docRef.id;
+    }
+
+    document.getElementById('submitFound').addEventListener('click', async ()=>{
+      const name = document.getElementById('found-name').value.trim();
+      const desc = document.getElementById('found-desc').value.trim();
+      const coordsText = document.getElementById('found-coords').value.trim();
+      if(!name || !desc || !coordsText){ showToast('Fill name, description, and pick a location on the map'); return; }
+      if(!auth.currentUser){ showToast('Please login before submitting'); return; }
+
+      showToast('Uploading photos...');
+      const urls = await uploadFilesAndGetURLs(document.getElementById('found-files'));
+      const coords = coordsText.split(',').map(s=>parseFloat(s.trim()));
+
+      const data = {
+        type: 'found',
+        name, desc,
+        img: urls[0] || '',
+        photos: urls,
+        location: document.getElementById('found-coords').value ? document.getElementById('found-coords').value : '',
+        coords,
+        reporterUid: auth.currentUser.uid,
+        reporterEmail: auth.currentUser.email || '',
+        reporterName: auth.currentUser.displayName || '',
+        reporterFaculty: '',
+      };
+
+      try{
+        await submitReportToFirestore(data);
+        showToast('Report submitted');
+        // reset form
+        document.getElementById('found-name').value=''; document.getElementById('found-desc').value=''; document.getElementById('found-previews').innerHTML=''; document.getElementById('found-files').value='';
+        if(foundMarker){ foundMap.removeLayer(foundMarker); foundMarker=null; }
+        document.getElementById('found-coords').value='';
+        navigateTo('home');
+      }catch(err){ console.error(err); showToast('Failed to submit'); }
+    });
+
+    document.getElementById('submitLost').addEventListener('click', async ()=>{
+      const name = document.getElementById('lost-name').value.trim();
+      const desc = document.getElementById('lost-desc').value.trim();
+      const coordsText = document.getElementById('lost-coords').value.trim();
+      if(!name || !desc){ showToast('Fill name and description'); return; }
+      if(!auth.currentUser){ showToast('Please login before submitting'); return; }
+
+      showToast('Uploading photos...');
+      const urls = await uploadFilesAndGetURLs(document.getElementById('lost-files'));
+      const coords = coordsText ? coordsText.split(',').map(s=>parseFloat(s.trim())) : null;
+
+      const data = {
+        type: 'lost',
+        name, desc,
+        img: urls[0] || '',
+        photos: urls,
+        location: document.getElementById('lost-loc').value || '',
+        coords: coords || [],
+        reporterUid: auth.currentUser.uid,
+        reporterEmail: auth.currentUser.email || '',
+        reporterName: auth.currentUser.displayName || '',
+        reporterFaculty: '',
+      };
+
+      try{
+        await submitReportToFirestore(data);
+        showToast('Report submitted');
+        // reset
+        document.getElementById('lost-name').value=''; document.getElementById('lost-desc').value=''; document.getElementById('lost-previews').innerHTML=''; document.getElementById('lost-files').value='';
+        if(lostMarker){ lostMap.removeLayer(lostMarker); lostMarker=null; }
+        document.getElementById('lost-coords').value='';
+        navigateTo('home');
+      }catch(err){ console.error(err); showToast('Failed to submit'); }
+    });
+
+    // ---------- Utility ----------
+    function escapeHtml(s){ if(!s) return ''; return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    // ---------- Open detail from local id (or firestore id) ----------
+    window.openDetailFromData = openDetailFromData; // expose
+
+    // ---------- On load ----------
+    document.addEventListener('DOMContentLoaded', ()=>{
+      // initial render feed local or firebase
+      renderFeed();
+      // initialize maps lazily when user navigates
+    });
+  </script>
+</body>
+</html>
